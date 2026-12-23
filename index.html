@@ -95,6 +95,103 @@
     }
     @media (max-width: 820px) { .panel { grid-template-columns: 1fr; } }
     .card {
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minimal Note & Calendar</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#111827" />
+  <style>
+    :root {
+      --bg: #f7f7f5;
+      --card: #ffffff;
+      --text: #18181b;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #111827;
+      --today: #fef3c7;
+      --today-line: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .app { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; }
+    .topbar {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .today-main { font-size: 18px; font-weight: 700; }
+    .today-sub { font-size: 13px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, input, textarea, select {
+      font: inherit;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: #fff;
+      color: var(--text);
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .cal-box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .cal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .dow { text-align: center; font-size: 12px; color: var(--muted); padding: 4px; }
+    .cell {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      min-height: 76px;
+      padding: 6px;
+      background: #fff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cell.empty { background: #fafafa; cursor: default; }
+    .cell.today { background: var(--today); border-color: var(--today-line); }
+    .cell.selected { outline: 2px solid var(--accent); }
+    .num-row { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+    .bn-num { color: var(--muted); font-weight: 500; }
+    .badges { display: flex; flex-wrap: wrap; gap: 3px; font-size: 10px; }
+    .badge { padding: 1px 5px; border-radius: 999px; background: #eef2ff; color: #1e3a8a; }
+    .badge.fest { background: #fce7f3; color: #9d174d; }
+    .badge.alarm { background: #dcfce7; color: #166534; }
+    .panel {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 820px) { .panel { grid-template-columns: 1fr; } }
+    .card {
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 12px;
@@ -227,7 +324,73 @@
     };
 
     const STORAGE_KEY = "minimal_keep_cal_v1";
-    const bnDigits = s => String(s).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+    const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+    const bnDigits = s => String(s).replace(/\d/g, d => BN_DIGITS[Number(d)]);
+
+    function isLeapYear(year) {
+      return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+    }
+
+    // বাংলাদেশ সংশোধিত বঙ্গাব্দ (পৌষ: ১৬ Dec - 14 Jan, মাঘ: 15 Jan - 13 Feb, ফাল্গুন: 14 Feb - 14/15 Mar)
+    function getBanglaDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = dateObj.getMonth() + 1;
+      const d = dateObj.getDate();
+      const utcTarget = Date.UTC(y, m - 1, d);
+      const febLen = isLeapYear(y + 1) ? 29 : 28;
+      const falgunLen = febLen === 29 ? 31 : 30;
+
+      const months = [
+        { name: "বৈশাখ", len: 31, startUtc: Date.UTC(y, 3, 14) },
+        { name: "জ্যৈষ্ঠ", len: 31, startUtc: Date.UTC(y, 4, 15) },
+        { name: "আষাঢ়", len: 31, startUtc: Date.UTC(y, 5, 15) },
+        { name: "শ্রাবণ", len: 31, startUtc: Date.UTC(y, 6, 16) },
+        { name: "ভাদ্র", len: 31, startUtc: Date.UTC(y, 7, 16) },
+        { name: "আশ্বিন", len: 30, startUtc: Date.UTC(y, 8, 16) },
+        { name: "কার্তিক", len: 30, startUtc: Date.UTC(y, 9, 16) },
+        { name: "অগ্রহায়ণ", len: 30, startUtc: Date.UTC(y, 10, 15) },
+        { name: "পৌষ", len: 30, startUtc: Date.UTC(y, 11, 15) },
+        { name: "মাঘ", len: 30, startUtc: Date.UTC(y + 1, 0, 14) },
+        { name: "ফাল্গুন", len: falgunLen, startUtc: Date.UTC(y + 1, 1, 13) },
+        { name: "চৈত্র", len: 30, startUtc: Date.UTC(y + 1, 2, 15) }
+      ];
+
+      let chosen = null;
+      for (let i = 0; i < months.length; i++) {
+        if (utcTarget >= months[i].startUtc) {
+          chosen = { ...months[i], idx: i };
+        }
+      }
+
+      if (!chosen) {
+        const prevFalgunLen = isLeapYear(y) ? 31 : 30;
+        chosen = {
+          name: "পৌষ",
+          len: 30,
+          startUtc: Date.UTC(y - 1, 11, 15),
+          idx: 8,
+          prevFalgunLen
+        };
+      }
+
+      let dayDiff = Math.floor((utcTarget - chosen.startUtc) / 86400000) + 1;
+      let bnMonth = chosen.name;
+      let bnDay = dayDiff;
+
+      if (bnDay > chosen.len) {
+        bnDay -= chosen.len;
+        bnMonth = months[(chosen.idx + 1) % months.length].name;
+      }
+
+      const banglaYear = (m > 4 || (m === 4 && d >= 14)) ? y - 593 : y - 594;
+      return {
+        day: bnDay,
+        dayPadded: bnDigits(String(bnDay).padStart(2, "0")),
+        dayText: bnDigits(bnDay),
+        month: bnMonth,
+        year: bnDigits(banglaYear)
+      };
+    }
 
     function toYMD(date) {
       const y = date.getFullYear();
@@ -237,18 +400,13 @@
     }
 
     function formatBnDate(date) {
-      try {
-        return new Intl.DateTimeFormat("bn-BD-u-ca-bengali", {
-          day: "numeric", month: "long", year: "numeric"
-        }).format(date);
-      } catch {
-        return bnDigits(toYMD(date));
-      }
+      const bn = getBanglaDate(date);
+      return `${bn.dayPadded} ${bn.month} ${bn.year} বাং।`;
     }
 
     function formatEnDate(date) {
       return new Intl.DateTimeFormat("en-GB", {
-        day: "numeric", month: "short", year: "numeric"
+        day: "2-digit", month: "short", year: "numeric"
       }).format(date);
     }
 
@@ -297,21 +455,8 @@
       activeAlarmId = alarm.id;
       document.getElementById("ringLabel").textContent = alarm.label || "রিমাইন্ডার";
       document.getElementById("ringTime").textContent = `${alarm.date} • ${alarm.time}`;
-      document.getElementById("alarmModal").classList.add("open");
-      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-      playBeep();
-      clearInterval(ringInterval);
-      ringInterval = setInterval(playBeep, 1500);
-    }
-
-    function stopAlarmModal() {
-      clearInterval(ringInterval);
-      ringInterval = null;
-      document.getElementById("alarmModal").classList.remove("open");
-      activeAlarmId = null;
-    }
-
-    function renderHeader() {
+      document.get
+tion renderHeader() {
       const md = todayStr.slice(5);
       const fest = HINDU_MARKERS[md] || "";
       document.getElementById("todayMain").textContent =
